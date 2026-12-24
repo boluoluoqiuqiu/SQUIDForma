@@ -11,5 +11,16 @@
 !/CONTRIBUTING.md
 !/CHANGELOG.md
 !/THIRD_PARTY.md
-!/SHA256SUMS.txt
+/SHA256SUMS.txt
 !/SQUIDForma.spec
+
+# Local data and binaries must never be staged.
+*.csv
+*.npz
+*.npy
+*.exe
+*.zip
+*.sqlite3*
+/src/ketchen/examples.py
+/src/ketchen/fields.py
+/src/drung/presets.py
