@@ -22,5 +22,5 @@
 *.zip
 *.sqlite3*
 /src/ketchen/examples.py
-/src/ketchen/fields.py
-/src/drung/presets.py
+!/src/directly_coupled/pickup_mesh.csv
+!/src/ketchen/pickup_mesh.csv
