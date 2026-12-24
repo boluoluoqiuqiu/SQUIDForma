@@ -1,0 +1,15 @@
+/*
+!/.gitignore
+!/src/
+!/README.md
+!/requirements.txt
+!/build.ps1
+**/__pycache__/
+*.sqlite*
+*.db*
+!/home.png
+!/CONTRIBUTING.md
+!/CHANGELOG.md
+!/THIRD_PARTY.md
+!/SHA256SUMS.txt
+!/SQUIDForma.spec
