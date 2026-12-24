@@ -1,4 +1,5 @@
 """Qt Material base, compact desktop controls and on-screen Matplotlib colors."""
+from tempfile import TemporaryDirectory
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QApplication, QPushButton
 from qt_material import build_stylesheet
@@ -10,11 +11,17 @@ DARK = dict(bg="#111b24",surface="#1a2834",text="#e3edf7",muted="#acbfd0",border
             primary="#59d6c0",soft="#203e42",field="#15212c",warn="#ffad82",on="#102826")
 
 
+# Qt Material replaces its icon folders on each rebuild. Never share them across processes.
+_icons = TemporaryDirectory(prefix="SQUIDForma-icons-", ignore_cleanup_errors=True)
+
+
 def apply_theme(dark):
     app = QApplication.instance()
     colors = DARK if dark else LIGHT
-    material = build_stylesheet(theme="dark_teal.xml" if dark else "light_blue.xml",invert_secondary=not dark,
-                     extra={"font_family":"Microsoft YaHei UI","density_scale":"-2"})
+    material = build_stylesheet(
+        parent=_icons.name,
+        theme="dark_teal.xml" if dark else "light_blue.xml",invert_secondary=not dark,
+        extra={"font_family":"Microsoft YaHei UI","density_scale":"-2"})
     if app.font().family()!="Microsoft YaHei UI":
         app.setFont(QFont("Microsoft YaHei UI",10))
     css = """
