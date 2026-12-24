@@ -172,6 +172,47 @@ def solve(d, cfg, targets, pivots, compute=None):
     return work
 
 
+def _prepare_inverse_inputs(d, missing, entries, cfg):
+    """Supply working values only for missing pivots, never for forward evaluation."""
+    if "wp" in entries and entries["wp"] is not None:
+        for x, other in (("D", "d"), ("d", "D")):
+            if x in missing and d[other] is not None and other not in missing:
+                d[x] = invert(d, cfg, "wp", entries["wp"], x)
+
+    # Rh is proportional to length / width. A square is a neutral starting
+    # ratio for the existing multiplicative inverse, not a heater dimension.
+    if cfg.heater and entries.get("Rh") is not None:
+        for x, other in (("lh", "wh"), ("wh", "lh")):
+            if x in missing and other not in missing:
+                d[x] = d[other]
+
+    # For nonlinear inverses involving the hole, start inside the available
+    # winding space. The existing Newton iteration and forward checks still apply.
+    if d["d"] is None and d["D"] is not None and d["Ni"] is not None and any(
+        entries.get(k) is not None and "d" in options(k, cfg) for k in LINKED
+    ):
+        def build(tag):
+            n = d["N" + tag]
+            return d["g" + tag] + n * d["w" + tag] + (n - 1) * d["s" + tag]
+
+        inner = build("i")
+        width = inner + d["ri"]
+        if cfg.fl in ("main", "outer"):
+            width = max(width, build("f") + d["rf"] + (inner if cfg.fl == "outer" else 0))
+        if cfg.cl == "direct" and d["Nc"] is not None:
+            width = max(width, build("c") + d["rc"])
+        low = d["a"] / (0.4142135623730951 if cfg.shape == "octagon" else 1)
+        high = d["D"] - 2 * width
+        if high > low:
+            d["d"] = (low + high) / 2
+
+    # A trial must not hide missing input. Every provisional value still
+    # has to be associated with a successful pivot in link().
+    unresolved = sorted(k for k in missing if d[k] is None)
+    if unresolved:
+        raise ValueError("缺少独立输入或反算条件 " + "、".join(unresolved))
+
+
 def link(entries, locks, priority, cfg):
     active = independent_inputs(cfg)
     d = {k: entries.get(k) for k in active}
@@ -180,6 +221,8 @@ def link(entries, locks, priority, cfg):
     missing = {k for k in active if d[k] is None and k not in ("Lp", "Ap")}
     for k in missing:
         d[k] = BASE[k]
+    if any(d[k] is None for k in missing):
+        _prepare_inverse_inputs(d, missing, entries, cfg)
     # Reuse the last displayed dependent quantity only to fill a cleared independent input.
     fillers = [
         k
