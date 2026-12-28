@@ -1,20 +1,29 @@
 # SQUIDForma
 
-四构型 SQUID 磁强计设计工具。用于单点仿真、约束优化、查看候选设计和导出计算结果。
+四构型 SQUID 磁强计设计工具，支持单点仿真、多目标优化、候选设计复算和结果导出。
 
-![构型选择窗口](home.png)
+## [⬇ 下载 SQUIDForma.exe · Windows x64 · v0.1.0](https://github.com/boluoluoqiuqiu/SQUIDForma/releases/download/v0.1.0/SQUIDForma.exe)
 
-## 在 Windows x64 上使用
+适用于 **Windows 10 / 11（64 位）**。单文件约 149 MB，下载后双击运行，无需安装 Python。
 
-[下载 v0.1.0 源码 ZIP](https://github.com/boluoluoqiuqiu/SQUIDForma/archive/refs/tags/v0.1.0.zip) 并解压。本版仅发布源码，不提供 EXE。安装 Python 3.11 后，在包含 requirements.txt 的目录打开 PowerShell，运行以下命令。
+[版本说明](https://github.com/boluoluoqiuqiu/SQUIDForma/releases/tag/v0.1.0) · [SHA-256 校验文件](https://github.com/boluoluoqiuqiu/SQUIDForma/releases/download/v0.1.0/SHA256SUMS.txt) · [许可与第三方声明](https://github.com/boluoluoqiuqiu/SQUIDForma/releases/download/v0.1.0/SQUIDForma-v0.1.0-Licenses.zip) · [下载源码 ZIP](https://github.com/boluoluoqiuqiu/SQUIDForma/archive/refs/tags/v0.1.0.zip)
 
-~~~powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe src/main.py
-~~~
+## 快速开始
 
-选择构型进入独立设计窗口，关闭后返回首页。正在求解时请先取消或等待结束。
+1. **启动程序**　双击 `SQUIDForma.exe`，选择 Drung、Bare Washer、Directly-Coupled 或 Ketchen。
+2. **运行仿真**　进入「数值仿真」，按各字段标注的单位填写参数，点击「运行仿真」。首次使用时数值框为空，留空不代表零。
+3. **保存参数**　在页面顶部点击「保存」并为预设命名。下次从「参数预设」下拉框选择即可加载。仿真和优化预设按构型分别保存。
+4. **切换构型**　关闭当前设计窗口即可返回首页。若正在求解，请先取消或等待结束。
+
+> **启动提示**
+>
+> 如果提示缺少 `VCRUNTIME140.dll` 或 `MSVCP140.dll`，请安装[微软官方 Visual C++ v14 x64 运行库](https://aka.ms/vc14/vc_redist.x64.exe)，然后重新打开程序。
+>
+> 当前 EXE 未做数字签名。请从本仓库下载，在下载目录打开 PowerShell，运行 `Get-FileHash .\SQUIDForma.exe -Algorithm SHA256`，将结果与上方校验文件中 `SQUIDForma.exe` 对应的值比对。
+
+![SQUIDForma 四构型选择窗口](home.png)
+
+## 构型与计算基线
 
 |入口|计算基线|
 |---|---|
@@ -23,11 +32,13 @@ python -m venv .venv
 |Directly-Coupled|1.1.0|
 |Ketchen|1.5.2|
 
-## 第一次计算
+## 仿真与优化
 
-选择 Drung，按你的设计填写单点仿真输入。新建页面的数值框为空，模型选项和单位保留。缺少必填值时根据提示补齐。运行后检查系统磁场白噪声 Bs（fT/√Hz）和系统磁通白噪声 Fs（µΦ₀/√Hz）。在优化页选择范围约束或优化目标，输入预算，并按当前模型填写种子等设置。先核对实际搜索区间、网格和硬约束，再运行。选中可行候选并导入单点页复算，导出时选择自己的目录。
+以 Drung 为例，仿真完成后可查看系统磁场白噪声 Bs（fT/√Hz）和系统磁通白噪声 Fs（µΦ₀/√Hz）。
 
-有已保存预设时可以恢复个人输入。要从空白开始，请在预设菜单选择“新建 · 空白输入”。可选输入仍按字段帮助处理，例如外接拾取环的面积可留空。任意、单边界和自动反算保留各模型的搜索含义，留空并不等于零。
+在「多目标优化」页设置范围约束和优化目标，填写预算及当前模型需要的种子等参数。点击「核对并优化」，检查实际搜索区间、网格和硬约束后再确认运行。选中可行候选后，可导入仿真页复算，或导出到指定目录。
+
+要从空白开始，请在预设菜单选择「新建 · 空白输入」。可选输入按字段帮助处理，例如外接拾取环的面积可留空。
 
 Ketchen 的部分器件几何与电路参数没有内置参考值。调用 Python 接口时应显式传入所启用的独立量，优化时明确给定范围和步长。开放区间按模型的搜索边界处理。没有历史参考值时以区间中点起步，因此有限预算下采样顺序可能与旧版不同。两份拾取环网格是计算资源，请保留在各自包目录。
 
@@ -35,11 +46,23 @@ Ketchen 的部分器件几何与电路参数没有内置参考值。调用 Pytho
 
 各构型参数与端口约定独立。查看字段帮助确认模型适用范围。缺值不能当作零，预算内未找到解不能推出物理上无解。外接拾取环缺少有效面积时，磁场指标可能为空。设计结果仍需通过实验核实。
 
-## 数据和升级
+## 个人预设与升级
 
-个人预设初始为空。每个 Windows 用户在 %LOCALAPPDATA%\SQUIDForma 下按包名分目录保存 workspace.sqlite3。程序不自动导入旧库。退出后备份整个数据目录，再更新源码。导出文件另行备份。
+个人预设仅保存在本机。按 `Win + R`，输入 `%LOCALAPPDATA%\SQUIDForma` 并回车，即可打开当前 Windows 用户的数据目录。每个构型首次打开时，会在各自的子目录中创建 `workspace.sqlite3`。程序不会自动导入原四个独立程序的数据库。
 
-## 自检与反馈
+更新前请退出程序并备份整个数据目录，导出文件另行备份。使用 EXE 时，下载新版后直接运行即可，同一 Windows 用户可继续使用原有的 SQUIDForma 预设。
+
+## 从源码运行（可选）
+
+使用 EXE 的用户可以跳过本节。[下载 v0.1.0 源码 ZIP](https://github.com/boluoluoqiuqiu/SQUIDForma/archive/refs/tags/v0.1.0.zip) 并解压。安装 Python 3.11 后，在包含 `requirements.txt` 的目录打开 PowerShell，运行以下命令。
+
+~~~powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe src/main.py
+~~~
+
+### 源码自检
 
 在已安装依赖的环境中运行以下命令。自检使用临时用户目录。
 
@@ -49,8 +72,10 @@ Ketchen 的部分器件几何与电路参数没有内置参考值。调用 Pytho
 .\.venv\Scripts\python.exe src/main.py --verify ketchen
 ~~~
 
+## 反馈与引用
+
 反馈请在 [Issues](https://github.com/boluoluoqiuqiu/SQUIDForma/issues) 提供版本、构型、可公开的最小输入及复现步骤。请勿上传个人数据库。引用请注明 SQUIDForma 版本、构型、计算基线和相应版本页面，模型文献见字段帮助。
 
 ## 使用许可
 
-© 2026 boluoluoqiuqiu。按[非商业使用许可](LICENSE.md)公开源码。个人、企业、高校和科研机构等主体如需商用，均须事先取得单独书面授权。请通过 [GitHub Issues](https://github.com/boluoluoqiuqiu/SQUIDForma/issues/new) 联系，勿在公开问题中提交保密信息。第三方依赖遵循[各自许可](THIRD_PARTY.md)。
+© 2026 boluoluoqiuqiu。源码和 Windows 编译版适用[非商业使用许可](LICENSE.md)。个人、企业、高校和科研机构等主体如需商用，均须事先取得单独书面授权。请通过 [GitHub Issues](https://github.com/boluoluoqiuqiu/SQUIDForma/issues/new) 联系，勿在公开问题中提交保密信息。第三方依赖按各自许可使用，详见[源码依赖说明](THIRD_PARTY.md)和 [Windows 版许可附件](https://github.com/boluoluoqiuqiu/SQUIDForma/releases/download/v0.1.0/SQUIDForma-v0.1.0-Licenses.zip)。
