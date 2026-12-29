@@ -8,6 +8,8 @@ from numba import njit
 from . import fll
 from .parameters import (
     HANDBOOK_DOMAIN,
+    DAMPED_BC_MAX,
+    DRUNG_DOMAIN,
     LANGEVIN_DOMAIN,
     MAX_DAMPING_RATIO,
     H,
@@ -82,6 +84,7 @@ def trace(beta, bc, gamma, ratio, bias, flux, dt, burn, count, block_steps, seed
     """BAOAB Langevin integrator, or stochastic Heun for bc=0.
 
     x=(δ1+δ2)/2, y=(δ2−δ1)/2; dτ=2πI0R dt_phys/Φ0.
+    Enpuku JAP 57 (1)-(4), K=0; JAP 58 (1)-(6), with junction labels exchanged.
     Additive one-sided drive PSDs 2Γ and 2Γ(1+2R/Rd).
     Mean voltages use x displacement, avoiding point-sampling alias.
     """
@@ -146,13 +149,14 @@ def trace(beta, bc, gamma, ratio, bias, flux, dt, burn, count, block_steps, seed
 def dynamic(d, solver, include_series=True, cancel=None):
     beta, bc, gamma = (d[k] for k in ("bl", "bc", "gamma"))
     ratio = d["R"] / d["Rd"]
+    bc_max = LANGEVIN_DOMAIN["bc"][1] if d["Rd"] == inf else DAMPED_BC_MAX
     if not (
         LANGEVIN_DOMAIN["bl"][0] <= beta <= LANGEVIN_DOMAIN["bl"][1]
-        and 0 <= bc <= LANGEVIN_DOMAIN["bc"][1]
+        and 0 <= bc <= bc_max
         and 0 < gamma < 1
         and ratio <= MAX_DAMPING_RATIO
     ):
-        raise ValueError("Langevin 工作区限制：0.012≤βL≤25，0≤βc≤2，Γ<1，R/R_damping≤30。")
+        raise ValueError(f"Langevin 工作区限制：0.012≤βL≤25，0≤βc≤{bc_max:g}，Γ<1，R/R_damping≤30。")
     scan, average, nblocks, block, cap, nflux = PRESETS[solver.quality]
     k = 2 / (pi * beta)
     a = 1 + 2 * ratio
@@ -340,7 +344,27 @@ def performance(d, geo, config, solver, *, include_series=True, cancel=None):
         voltage_psd = flux_psd * v_per_flux**2
         usable = vpp = transfer / pi
     elif solver.method == "fit":
-        raise ValueError("Handbook 经验法仅适用于阻尼开路。有限 Rd 请切换至 Langevin。")
+        if not (0 < g < DRUNG_DOMAIN["gb"][1] and 0 <= bc <= DRUNG_DOMAIN["bc"][1]):
+            raise ValueError("有限阻尼经验估算要求 0<ΓβL<0.8 且 0≤βc≤1。大电容请用 Langevin 仿真。")
+        # Drung (13)-(17). Use the parallel impedance at Vb ≈ I0 R / π.
+        alpha = 1 - sqrt(g)
+        beff = effective_beta(beta, ratio, 1 / pi)
+        transfer = 4 * alpha / (1 + beff)
+        v_per_flux = transfer * vc / PHI0
+        usable = vpp = alpha * (4 - alpha) / (pi * (1 + beff))
+        rdyn = r / sqrt(2)
+        # Only the direct Johnson term 2 kBT L/Rd scales with the shunt.
+        energy = (4 + 2 * ratio + 2 * (r / (ls * v_per_flux)) ** 2) * KB * d["T"] * ls / r
+        flux_psd = 2 * ls * energy
+        voltage_psd = flux_psd * v_per_flux**2
+        diag.update(
+            electrical_model="Drung (13)–(17)", drung_alpha=alpha,
+            assumed_josephson_frequency_Hz=vc / (pi * PHI0),
+        )
+        if d["Rd"] != r:
+            warnings.append("Drung 式 (17) 按 Rd=R 验证。其他阻值仅缩放直接热噪声并沿用混频项，接近开路时请用 Langevin 复核。")
+        if beta < 0.9 or bc > 0.1:
+            warnings.append("偏离 Drung 式 (14) 的主要条件（βL>0.9、βc≪1），建议用 Langevin 复核。")
     else:
         transfer, r_norm, sv_num, usable, vpp, bias, vb, se, dynamic_diag, series = dynamic(
             d, solver, include_series=include_series, cancel=cancel
@@ -348,6 +372,8 @@ def performance(d, geo, config, solver, *, include_series=True, cancel=None):
         diag.update(
             dynamic_diag, electrical_model="Langevin RCSJ", josephson_frequency_Hz=abs(vb * vc) / PHI0
         )
+        if bc > LANGEVIN_DOMAIN["bc"][1]:
+            warnings.append("高 βc 扩展区：可能存在滞回或不同电压支。按静止初态积分，请核对偏置、种子和实测 V–Φ 曲线。")
         if transfer < 1e-3 or sv_num <= 0 or vb <= 0:
             raise ValueError("工作点的平均电压、传递系数或白噪声低于当前仿真分辨能力。")
         beff = effective_beta(beta, ratio, vb)
@@ -360,11 +386,16 @@ def performance(d, geo, config, solver, *, include_series=True, cancel=None):
         if solver.fixed_bias is None and (bias <= 0.81 or bias >= 2.87):
             warnings.append("工作点靠近偏置扫描边界，可手动复核附近偏置。")
     if solver.method == "fit":
-        warnings.append("经验模式按正弦最大斜率估算 2δV。ΔV 按工作点电压居中估算，实际峰峰值请用 Langevin 曲线核对。")
+        if d["Rd"] == inf:
+            warnings.append("经验模式按正弦最大斜率估算 2δV。ΔV 按工作点电压居中估算，实际峰峰值请用 Langevin 曲线核对。")
+        else:
+            warnings.append("有限阻尼按 Drung 式 (16) 估算 2δV，按居中近似 ΔV≈2δV。")
         if config.rdyn_ohm is not None:
             rdyn = config.rdyn_ohm
-        else:
+        elif d["Rd"] == inf:
             warnings.append("读出电流噪声使用经验动态电阻估计，开路近似取 R。")
+        else:
+            warnings.append("读出电流噪声使用有限阻尼动态电阻估计 R/√2。")
     voltage = sqrt(voltage_psd)
     flux = sqrt(flux_psd)
     area = geo["A"] * 1e-6

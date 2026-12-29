@@ -29,12 +29,13 @@ from .fll import FLL_DEFAULTS, FLL_KEYS, range_status, static_limits
 from .parameters import Config, DESIGN, OUTPUT, PHI0, resolve
 from .precision import DEFAULT_PRECISION, PARAMETERS, conflict_text, NoCommonDomain
 from .optimize import Bound, Goal, Problem, SearchResult, prepare_optimization, run_optimization, value
-from .presets import Library, defaults, candidate_preset, DATA_DIR
+from .presets import Library, defaults, candidate_preset, paper_draft, DATA_DIR
 from .report import build_figure, export, layout_spec
 from .simulation_inputs import link_simulation, parse_sim_value, PREFERRED_ORDER
 from .theme import apply_theme, set_icon, style_plot, DARK, LIGHT
 
 Qt = C.Qt
+PAPER_DRAFT = "大垫圈 5 mm · 2024 · 假设 Rd=R"
 
 
 def application():
@@ -567,7 +568,11 @@ class App(W.QMainWindow):
         for item, name in self.lib.entries(mode):
             picker.addItem(name, item)
         index = picker.findData(int(select)) if select else -1
-        picker.setCurrentIndex(index if index >= 0 else (0 if picker.count() else -1))
+        # Only a saved personal preset may be selected automatically.
+        default = 0 if picker.count() else -1
+        if mode == "sim":
+            picker.addItem("论文预设 · 5 mm 大垫圈（2024）", "paper")
+        picker.setCurrentIndex(index if index >= 0 else default)
         picker.setPlaceholderText("新建预设")
         picker.setToolTip(picker.currentText())
         self.active[mode] = picker.currentData()
@@ -608,9 +613,17 @@ class App(W.QMainWindow):
             self.loading = previous
         self.timer.start()
 
+    def reselect(self, mode):
+        picker = self.pickers[mode]
+        key = "paper" if mode == "sim" and self.draft_name == PAPER_DRAFT else self.active[mode]
+        picker.setCurrentIndex(picker.findData(key) if key is not None else -1)
+
     def load_preset(self, mode, index):
         picker = self.pickers[mode]
         item = picker.itemData(index)
+        if item == "paper":
+            self.manage(mode, "paper")
+            return
         if item is None:
             self.status("请先保存一份预设。", True)
             return
@@ -618,7 +631,7 @@ class App(W.QMainWindow):
             self.dirty[mode]
             and W.QMessageBox.question(self, "加载预设", "加载后会替换当前尚未保存的输入，继续加载吗？") != W.QMessageBox.Yes
         ):
-            picker.setCurrentIndex(picker.findData(self.active[mode]))
+            self.reselect(mode)
             return
         try:
             self.restore(mode, self.lib.load(item))
@@ -644,7 +657,30 @@ class App(W.QMainWindow):
     def manage(self, mode, action):
         picker = self.pickers[mode]
         item, name = picker.currentData(), picker.currentText()
+        if item == "paper":
+            item = None  # Saving creates a personal copy. No database ID for built-ins.
+            if action in {"rename", "delete"}:
+                self.status("内置预设仅供加载，可另存为个人预设。")
+                return
         try:
+            if mode == "sim" and action == "paper":
+                message = (
+                    "Vettoliere 与 Granata（2024）表 1、图 4：L=1177 pH，实测面积 2.5 mm²，"
+                    "偏置 19 µA。假设 Rd=R=9.4 Ω，单结为 4 µm 方形。\n"
+                    "反馈绕组、介质和 FLL 采用示例值，不用于复现量程。高 βc 仿真可能落在不同电压支，"
+                    "预测值与实测值可能明显不同。\n\n替换当前输入为未保存的论文草稿吗？"
+                )
+                if W.QMessageBox.question(self, "加载论文预设", message) != W.QMessageBox.Yes:
+                    self.reselect(mode)
+                    return
+                self.restore(mode, paper_draft())
+                self.active[mode] = None
+                self.dirty[mode] = True
+                self.draft_name = PAPER_DRAFT
+                self.reselect(mode)
+                self.refresh()
+                self.status("已加载论文草稿。Rd 按 R 估计，反馈与 FLL 为示例。")
+                return
             if action == "new":
                 if (
                     self.dirty[mode]
@@ -777,10 +813,11 @@ class App(W.QMainWindow):
                 raise ValueError(f"{DESIGN[k].symbol} 需要一个具体数值。") from None
             if k in FLL_DEFAULTS and (v is None or not isfinite(v) or v <= 0):
                 raise ValueError(f"{DESIGN[k].heading} 须填正有限数，单位 {DESIGN[k].unit}。")
-            if k == "Rd" and solver.method == "fit" and v is not None and v != inf:
-                raise ValueError("有限 Rd 请切换至 Langevin，经验法需留空或填 inf。")
-            if k == "Rd" and v is None:
-                v = inf
+            if k == "Rd":
+                if v is None:
+                    v = inf
+                elif v <= 0:
+                    raise ValueError("R_damping 须为正数（Ω），开路请留空或填 inf。")
             if self.locks[k].isChecked():
                 if v is None:
                     raise ValueError(f"{DESIGN[k].symbol} 已锁定，请填写数值。")

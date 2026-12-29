@@ -16,6 +16,8 @@ from .parameters import (
     PHI0,
     GEOM_KEYS,
     HANDBOOK_DOMAIN,
+    DAMPED_BC_MAX,
+    DRUNG_DOMAIN,
     LANGEVIN_DOMAIN,
     MAX_DAMPING_RATIO,
     effective_beta,
@@ -140,14 +142,18 @@ def power_links(cfg, solver, rd_range):
         ("fV", 1000.0, {"en": 1, "Vphi": -1}),
     ]
     if solver.method == "fit":
+        links.append(("Vpp", 1.0, {"Vs": 1}))
+        if rd_range and rd_range[0] == inf:
+            links.append(("Vs", 1 / pi, {"Vphi": 1}))
         links += [
-            ("Vpp", 1.0, {"Vs": 1}),
-            ("Vs", 1 / pi, {"Vphi": 1}),
             ("fI", 1.0, {"in": 1, "Rdyn": 1, "Vphi": -1}),
             ("Mdyn", 1e18 * PHI0, {"Rdyn": 1, "Vphi": -1}),
         ]
         if cfg.rdyn_ohm is None and rd_range is not None:
-            links.append(("Rdyn", 1.0, {"R": 1}))
+            if rd_range[0] == inf:
+                links.append(("Rdyn", 1.0, {"R": 1}))
+            elif rd_range[1] < inf:
+                links.append(("Rdyn", 1 / sqrt(2), {"R": 1}))
     return links + FLL_LINKS
 
 
@@ -393,18 +399,25 @@ def infer_ranges(initial, constraints, cfg, solver, guards=None, *, model_domain
             merge(key, (0.0, inf), reason="磁场、磁通、灵敏度和 FLL 增益的幅值必须为正")
     for key, b in guards.items():
         merge(key, b, where=sources(GEOMETRY_INPUTS + tuple(DESIGN)), reason="固定设计的模型计算值")
-    if solver.method == "fit":
-        merge("Rd", (inf, inf), reason="Handbook 经验法要求阻尼开路，有限值请用 Langevin")
     rd_lo, rd_hi = d["Rd"]
     open_only = rd_lo == inf
     domain, domain_name, strict_lower, strict_upper = {}, "", (), ()
     if model_domain:
         if solver.method == "langevin":
             domain, domain_name = LANGEVIN_DOMAIN, "Langevin 数值工作区"
+            if not open_only:
+                domain = domain | {"bc": (0.0, DAMPED_BC_MAX)}
             strict_upper = ("gamma",)
         elif open_only:
             domain, domain_name = HANDBOOK_DOMAIN, "Handbook 开路拟合工作区"
             strict_lower, strict_upper = ("bl", "gb"), ("gamma",)
+        elif rd_hi < inf:
+            domain, domain_name = DRUNG_DOMAIN, "Drung 有限阻尼经验工作区"
+            strict_lower, strict_upper = ("gb",), ("gb",)
+        else:
+            # An open upper bound can include both discrete open and finite Rd.
+            domain = {"bc": (0.0, 1.0), "gb": HANDBOOK_DOMAIN["gb"]}
+            domain_name, strict_lower = "经验公式联合工作区", ("gb",)
         for key, span in domain.items():
             merge(key, span, reason=domain_name)
     for key in ("A0", "Asl", "Lsl", "Lh"):
@@ -544,6 +557,15 @@ def infer_ranges(initial, constraints, cfg, solver, guards=None, *, model_domain
         if "bl" in d:
             if open_only:
                 linear({"beff": 1, "bl": -1})
+            elif model_domain and solver.method == "fit" and known("bl"):
+                b0, b1 = d["bl"]
+                r0, r1 = d["R"]
+                lo, hi = d["Rd"]
+                span = (
+                    effective_beta(b0, r1 / lo if lo > 0 else inf, 1 / pi),
+                    effective_beta(b1, r0 / hi if hi > 0 else inf, 1 / pi),
+                )
+                merge("beff", span, where=sources(("bl", "R", "Rd")), reason="Drung 并联阻抗关系")
         if model_domain and solver.method == "langevin" and not open_only:
             merge(
                 "Rd",

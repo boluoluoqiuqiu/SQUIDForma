@@ -33,6 +33,20 @@ def defaults(mode):
     return dict(config=config, rows={})
 
 
+def paper_draft():
+    """Vettoliere & Granata, Sensors 24 (2024) 3998, Table 1 and Fig. 4."""
+    cfg = dict(method="Langevin 仿真", quality="核验", seed="5489", flux="0.25",
+               bias=repr(19 / 9.1), override_L=True, area="2.5")
+    # Only the feedback winding, dielectric and FLL use example settings.
+    values = {k: BASE[k] for k in ("Nf", "wf", "sf", "gap", "reserve", "h", "er", "fringe")}
+    values.update(FLL_DEFAULTS)
+    values.update(T=4.2, d=300, D=5000, a=8, Lj=0, L=472 + 705, jw=4,
+                  Jc=56.875, cs=62.5, R=9.4, Rd=9.4, en=0.7)
+    values["in"] = 2
+    return dict(config=cfg, values={k: str(v) for k, v in values.items()},
+                locks=list(values), priority=[])
+
+
 def candidate_preset(result):
     """Freeze one computed design and its actual solver, independent of editor state."""
     cfg, solver = result.config, result.solver

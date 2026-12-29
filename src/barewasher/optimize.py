@@ -164,9 +164,8 @@ class Problem:
         self.open_rd = False
         for key in self.free:
             bound = constraints.get(key)
-            if key == "Rd" and solver.method == "fit":
-                if bound is not None and not bound.accepts(inf):
-                    raise ValueError("经验公式要求 Rd 开路，有限阻尼请用 Langevin。")
+            # Existing empirical presets without an Rd request retain open circuit.
+            if key == "Rd" and solver.method == "fit" and key not in active:
                 self.fixed[key] = inf
                 continue
             if key == "Rd" and bound is None and key not in active and not free_unset:
