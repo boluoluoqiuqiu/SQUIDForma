@@ -2,11 +2,11 @@
 
 四构型 SQUID 磁强计设计工具，支持单点仿真、多目标优化、候选设计复算和结果导出。
 
-## [⬇ 下载 SQUIDForma.exe · Windows x64 · v0.1.0](https://github.com/boluoluoqiuqiu/SQUIDForma/releases/download/v0.1.0/SQUIDForma.exe)
+## [⬇ 下载 SQUIDForma.exe · Windows x64 · v0.1.2](https://github.com/boluoluoqiuqiu/SQUIDForma/releases/download/v0.1.2/SQUIDForma.exe)
 
 适用于 **Windows 10 / 11（64 位）**。单文件约 149 MB，下载后双击运行，无需安装 Python。
 
-[版本说明](https://github.com/boluoluoqiuqiu/SQUIDForma/releases/tag/v0.1.0) · [SHA-256 校验文件](https://github.com/boluoluoqiuqiu/SQUIDForma/releases/download/v0.1.0/SHA256SUMS.txt) · [许可与第三方声明](https://github.com/boluoluoqiuqiu/SQUIDForma/releases/download/v0.1.0/SQUIDForma-v0.1.0-Licenses.zip) · [下载源码 ZIP](https://github.com/boluoluoqiuqiu/SQUIDForma/archive/refs/tags/v0.1.0.zip)
+[版本说明](https://github.com/boluoluoqiuqiu/SQUIDForma/releases/tag/v0.1.2) · [SHA-256 校验文件](https://github.com/boluoluoqiuqiu/SQUIDForma/releases/download/v0.1.2/SHA256SUMS.txt) · [许可与第三方声明](https://github.com/boluoluoqiuqiu/SQUIDForma/releases/download/v0.1.2/SQUIDForma-v0.1.2-Licenses.zip) · [下载源码 ZIP](https://github.com/boluoluoqiuqiu/SQUIDForma/archive/refs/tags/v0.1.2.zip)
 
 ## 快速开始
 
@@ -34,6 +34,10 @@
 
 ## 仿真与优化
 
+Bare Washer 可在「结与读出」中填写 SQUID 电感并联阻尼电阻 Rd（Ω）。留空或填 inf 表示开路。有限阻尼的经验估算采用 Drung 等（1995）式 (13)–(17)，噪声公式在 Rd = R 条件下校核，其他阻值属于外推。
+
+「数值仿真」的「参数预设」下拉框提供 [5 mm 大垫圈论文示例](https://doi.org/10.3390/s24123998)。加载后可另存为个人预设。示例假设 Rd = R，反馈和量程参数仅作演示。该器件的 βc 较高，仿真电压摆幅和传递系数与论文实测值相差较大，请勿用作标定值。
+
 以 Drung 为例，仿真完成后可查看系统磁场白噪声 Bs（fT/√Hz）和系统磁通白噪声 Fs（µΦ₀/√Hz）。
 
 在「多目标优化」页设置范围约束和优化目标，填写预算及当前模型需要的种子等参数。点击「核对并优化」，检查实际搜索区间、网格和硬约束后再确认运行。选中可行候选后，可导入仿真页复算，或导出到指定目录。
@@ -54,7 +58,7 @@ Ketchen 的部分器件几何与电路参数没有内置参考值。调用 Pytho
 
 ## 从源码运行（可选）
 
-使用 EXE 的用户可以跳过本节。[下载 v0.1.0 源码 ZIP](https://github.com/boluoluoqiuqiu/SQUIDForma/archive/refs/tags/v0.1.0.zip) 并解压。安装 Python 3.11 后，在包含 `requirements.txt` 的目录打开 PowerShell，运行以下命令。
+使用 EXE 的用户可以跳过本节。[下载 v0.1.2 源码 ZIP](https://github.com/boluoluoqiuqiu/SQUIDForma/archive/refs/tags/v0.1.2.zip) 并解压。安装 Python 3.11 后，在包含 `requirements.txt` 的目录打开 PowerShell，运行以下命令。
 
 ~~~powershell
 python -m venv .venv
@@ -78,4 +82,4 @@ python -m venv .venv
 
 ## 使用许可
 
-© 2026 boluoluoqiuqiu。源码和 Windows 编译版适用[非商业使用许可](LICENSE.md)。个人、企业、高校和科研机构等主体如需商用，均须事先取得单独书面授权。请通过 [GitHub Issues](https://github.com/boluoluoqiuqiu/SQUIDForma/issues/new) 联系，勿在公开问题中提交保密信息。第三方依赖按各自许可使用，详见[源码依赖说明](THIRD_PARTY.md)和 [Windows 版许可附件](https://github.com/boluoluoqiuqiu/SQUIDForma/releases/download/v0.1.0/SQUIDForma-v0.1.0-Licenses.zip)。
+© 2026 boluoluoqiuqiu。源码和 Windows 编译版适用[非商业使用许可](LICENSE.md)。个人、企业、高校和科研机构等主体如需商用，均须事先取得单独书面授权。请通过 [GitHub Issues](https://github.com/boluoluoqiuqiu/SQUIDForma/issues/new) 联系，勿在公开问题中提交保密信息。第三方依赖按各自许可使用，详见[源码依赖说明](THIRD_PARTY.md)和 [Windows 版许可附件](https://github.com/boluoluoqiuqiu/SQUIDForma/releases/download/v0.1.2/SQUIDForma-v0.1.2-Licenses.zip)。
